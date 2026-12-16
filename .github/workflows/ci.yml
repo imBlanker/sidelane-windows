@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      # The core is a sibling checkout (devDependency "sidelane": "file:../sidelane").
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: sidelane-windows
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: imBlanker/sidelane
+          path: sidelane
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Build the core
+        working-directory: sidelane
+        run: |
+          npm ci
+          npm run build
+      - name: Test the Windows host
+        working-directory: sidelane-windows
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Compile and smoke-test the MSAA helper with the Windows-bundled C# compiler
+        working-directory: sidelane-windows
+        shell: pwsh
+        run: |
+          $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fw\csc.exe" /nologo /codepage:65001 /out:SidelaneWin.exe /r:Accessibility.dll /r:System.Web.Extensions.dll /r:System.Drawing.dll native/win/SidelaneWin.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $out = '{"id":1,"cmd":"windows"}' | ./SidelaneWin.exe
+          $out
+          if (-not ($out -match '"id":1,"ok":true')) { exit 1 }

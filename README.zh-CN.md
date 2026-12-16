@@ -1,6 +1,6 @@
 # sidelane-windows
 
-**Sidelane 的 Windows 桌面宿主：让 AI Agent 在后台操作微信小程序、Electron 和 Win32 应用，不抢你的键盘焦点，也不动你的鼠标。**
+**[Sidelane](https://github.com/imBlanker/sidelane) 的 Windows 桌面宿主：让 AI Agent 在后台操作微信小程序、Electron 和 Win32 应用，不抢你的键盘焦点，也不动你的鼠标。**
 
 [English](README.md)
 

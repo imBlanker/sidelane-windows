@@ -1,6 +1,6 @@
 # sidelane-windows
 
-**Windows desktop host for [Sidelane](https://github.com/): let an AI agent drive WeChat mini-programs, Electron and Win32 apps in the background. It never takes your keyboard focus and never moves your mouse.**
+**Windows desktop host for [Sidelane](https://github.com/imBlanker/sidelane): let an AI agent drive WeChat mini-programs, Electron and Win32 apps in the background. It never takes your keyboard focus and never moves your mouse.**
 
 [中文说明](README.zh-CN.md)
 
@@ -28,10 +28,11 @@ Requires Windows 10/11 and the Sidelane core ≥ 0.2.
 npm i -g sidelane sidelane-windows   # the core finds sidelane-windows automatically on Windows
 ```
 
-Or from source:
+Or from source (the core is expected as a sibling directory, `../sidelane`):
 
 ```bash
-git clone <this repo> && cd sidelane-windows
+git clone https://github.com/imBlanker/sidelane.git && (cd sidelane && npm install && npm run build)
+git clone https://github.com/imBlanker/sidelane-windows.git && cd sidelane-windows
 npm install && npm run build
 # then in ~/.sidelane/config.json:  "nativeHost": "C:/path/to/sidelane-windows/dist/index.js"
 ```

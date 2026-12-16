@@ -48,5 +48,13 @@
     "sidelane": "file:../sidelane",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/imBlanker/sidelane-windows.git"
+  },
+  "homepage": "https://github.com/imBlanker/sidelane-windows",
+  "bugs": {
+    "url": "https://github.com/imBlanker/sidelane-windows/issues"
   }
 }
