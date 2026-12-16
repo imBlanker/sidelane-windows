@@ -1,0 +1,52 @@
+{
+  "name": "sidelane-windows",
+  "version": "0.1.0",
+  "description": "Windows desktop host for Sidelane: drive WeChat mini-programs, Electron and Win32 apps in the background through MSAA, without taking focus.",
+  "type": "module",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "native/win/SidelaneWin.cs",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "os": [
+    "win32"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "lab": "powershell -NoProfile -File native/win/lab/run-lab.ps1"
+  },
+  "keywords": [
+    "sidelane",
+    "mcp",
+    "agent",
+    "msaa",
+    "accessibility",
+    "wechat",
+    "computer-use"
+  ],
+  "peerDependencies": {
+    "sidelane": ">=0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "sidelane": "file:../sidelane",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
