@@ -37,7 +37,7 @@ jobs:
         shell: pwsh
         run: |
           $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-          & "$fw\csc.exe" /nologo /codepage:65001 /out:SidelaneWin.exe /r:Accessibility.dll /r:System.Web.Extensions.dll /r:System.Drawing.dll native/win/SidelaneWin.cs
+          & "$fw\csc.exe" /nologo /codepage:65001 /out:SidelaneWin.exe /r:Accessibility.dll /r:System.Web.Extensions.dll /r:System.Drawing.dll native\win\SidelaneWin.cs
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $out = '{"id":1,"cmd":"windows"}' | ./SidelaneWin.exe
           $out
