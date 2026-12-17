@@ -18,7 +18,7 @@ Sidelane's core (MCP server, browser layer, policies, Linux host) is platform-ne
 | `PostMessage` mouse click | yes | yes: Chromium's `HWNDMessageHandler::Activate()` runs on every mouse press in web contents |
 | `PostMessage` wheel / `WM_CHAR` to an inactive window | no | no |
 
-Verified on a real WeChat mini-program (粤就业): taps open and close pickers, text is written, and focus stays untouched in every action. One condition: **the window must be visible**. Covered mini-programs are throttled, actions lag and screenshots go stale. The core therefore refuses to act while the window is more than 5% covered.
+Verified on a real WeChat mini-program (粤就业): taps open and close pickers, text is written, and focus stays untouched in every action.
 
 ## Install
 
@@ -45,7 +45,7 @@ It provides the `NativeHost` contract of `sidelane/native-protocol`:
 
 - list windows (title, exe, minimized)
 - the active window
-- overlap measurement (z-order walk)
+- **ghost mode** for covered or minimized windows. Chromium-based apps stop rendering such windows: 0 fps, `visibilityState=hidden`, taps lag or get lost. While the agent acts, the window is made alpha 1/255 and click-through, topmost without activation, and restored without activation if it was minimized; it then runs at 60 fps and `visible` (`native/win/lab/GhostLab.cs`). It gets back its exact previous state afterwards. If you bring it to the front yourself, it becomes visible immediately. The state is persisted, so a crashed helper's successor restores it.
 - MSAA tree snapshot, mapped to neutral roles
 - tap and set text, each with a guard: was the foreground window changed? If so, it is restored and reported
 - PrintWindow screenshots (`PW_RENDERFULLCONTENT`) that never activate the window

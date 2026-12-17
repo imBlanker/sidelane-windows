@@ -50,6 +50,12 @@ static class Win
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static extern IntPtr GetWindowLongPtr(IntPtr h, int idx);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static extern IntPtr SetWindowLongPtr(IntPtr h, int idx, IntPtr v);
+    [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
+    [DllImport("user32.dll")] public static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int value, int size);
     public static bool Cloaked(IntPtr h) { int v; return DwmGetWindowAttribute(h, 14 /* DWMWA_CLOAKED */, out v, 4) == 0 && v != 0; }
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
@@ -74,6 +80,166 @@ static class Win
     }
 }
 
+/// <summary>
+/// Ghost mode: keep a window that is minimized or covered RENDERING (Chromium-based apps throttle
+/// hidden windows: no frames, slow timers, delayed or lost taps) while it stays invisible and
+/// click-through for the user, without ever activating it:
+///   WS_EX_LAYERED|WS_EX_TRANSPARENT, alpha 1/255, HWND_TOPMOST (SWP_NOACTIVATE), SW_SHOWNOACTIVATE.
+/// Measured in native/win/lab/GhostLab.cs (minimized: 0 fps; ghosted: 60 fps, visible, taps work).
+/// Safety nets: the user activating the window (taskbar, Alt+Tab) un-ghosts it at once; state is
+/// persisted so a crashed helper's successor restores leftovers; stdin EOF restores everything.
+/// </summary>
+static class Ghosts
+{
+    const int GWL_EXSTYLE = -20;
+    const long WS_EX_LAYERED = 0x80000, WS_EX_TRANSPARENT = 0x20, WS_EX_TOPMOST = 0x8;
+    static readonly IntPtr HWND_TOPMOST = new IntPtr(-1), HWND_NOTOPMOST = new IntPtr(-2);
+    const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_FRAMECHANGED = 0x20;
+    const int SW_SHOWNOACTIVATE = 4, SW_SHOWMINNOACTIVE = 7;
+    const uint LWA_ALPHA = 0x2;
+    const int GhostThresholdPercent = 90;
+
+    class State
+    {
+        public long Hwnd; public long ExStyle; public bool Layered; public uint Key; public byte Alpha; public uint LFlags;
+        public bool WasMinimized; public bool WasTopmost; public long InsertAfter;
+    }
+
+    static readonly object Lock = new object();
+    static readonly Dictionary<long, State> Active = new Dictionary<long, State>();
+    static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+    static string statePath;
+    static Timer watcher;
+    /// <summary>Windows the user activated while ghosted (reported once to the agent).</summary>
+    static readonly HashSet<long> TakenOver = new HashSet<long>();
+
+    public static void Init(string path)
+    {
+        statePath = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sidelane", "ghost-state.json");
+        // Leftovers of a helper that died while a window was ghosted: restore them now.
+        try
+        {
+            if (File.Exists(statePath))
+            {
+                var left = Json.Deserialize<List<State>>(File.ReadAllText(statePath)) ?? new List<State>();
+                foreach (var s in left) if (Win.IsWindow(new IntPtr(s.Hwnd))) Restore(s, true);
+                File.Delete(statePath);
+            }
+        }
+        catch { /* best effort */ }
+        watcher = new Timer(_ => Watch(), null, 150, 150);
+    }
+
+    static void Persist()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(statePath));
+            if (Active.Count == 0) { if (File.Exists(statePath)) File.Delete(statePath); }
+            else File.WriteAllText(statePath, Json.Serialize(new List<State>(Active.Values)));
+        }
+        catch { }
+    }
+
+    /// <summary>The user brought a ghosted window to the front: make it visible again immediately.</summary>
+    static void Watch()
+    {
+        lock (Lock)
+        {
+            if (Active.Count == 0) return;
+            IntPtr fg = Win.GetAncestor(Win.GetForegroundWindow(), 2);
+            var gone = new List<long>();
+            foreach (var s in Active.Values)
+            {
+                var h = new IntPtr(s.Hwnd);
+                if (!Win.IsWindow(h)) { gone.Add(s.Hwnd); continue; }
+                if (fg == h) { Restore(s, false); gone.Add(s.Hwnd); TakenOver.Add(s.Hwnd); }
+            }
+            if (gone.Count > 0) { foreach (var g in gone) Active.Remove(g); Persist(); }
+        }
+    }
+
+    public static object EnsureRenderable(IntPtr h, Dictionary<string, object> coverage)
+    {
+        lock (Lock)
+        {
+            long key = h.ToInt64();
+            bool takenOver = TakenOver.Remove(key);
+            if (Active.ContainsKey(key)) return Result(true, false, 0, takenOver);
+            bool minimized = Win.IsIconic(h);
+            int covered = Convert.ToInt32(coverage["coveredPercent"]);
+            // Chromium only stops rendering a window that is (almost) fully occluded. A partly visible
+            // window keeps working - and must stay visible for the user, so leave it alone.
+            if (!minimized && covered < GhostThresholdPercent) return Result(false, false, covered, takenOver);
+            var s = new State { Hwnd = key, ExStyle = Win.GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64(), WasMinimized = minimized };
+            s.Layered = (s.ExStyle & WS_EX_LAYERED) != 0;
+            s.WasTopmost = (s.ExStyle & WS_EX_TOPMOST) != 0;
+            if (s.Layered) Win.GetLayeredWindowAttributes(h, out s.Key, out s.Alpha, out s.LFlags);
+            s.InsertAfter = Win.GetWindow(h, 3 /* GW_HWNDPREV */).ToInt64();
+            Active[key] = s;
+            Persist(); // before touching anything, so a crash can always be undone
+            // 1) invisible + click-through FIRST: nothing ever flashes, the mouse passes through
+            Win.SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(s.ExStyle | WS_EX_LAYERED | WS_EX_TRANSPARENT));
+            Win.SetLayeredWindowAttributes(h, 0, 1, LWA_ALPHA);
+            // 2) un-minimize without activation
+            if (minimized) Win.ShowWindow(h, SW_SHOWNOACTIVATE);
+            // 3) above everything so nothing occludes it, without activation
+            Win.SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            return Result(true, minimized, covered, takenOver);
+        }
+    }
+
+    static Dictionary<string, object> Result(bool ghosted, bool wasMinimized, int covered, bool takenOver)
+    {
+        return new Dictionary<string, object> {
+            { "ghosted", ghosted }, { "wasMinimized", wasMinimized }, { "coveredPercent", covered }, { "userActivatedMeanwhile", takenOver } };
+    }
+
+    /// <summary>Exact reverse of ghosting. reminimize=false when the user activated it (they want to see it).</summary>
+    static void Restore(State s, bool reminimize)
+    {
+        var h = new IntPtr(s.Hwnd);
+        if (!s.WasTopmost) Win.SetWindowPos(h, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if (reminimize)
+        {
+            var after = new IntPtr(s.InsertAfter);
+            if (!s.WasMinimized && after != IntPtr.Zero && Win.IsWindow(after))
+                Win.SetWindowPos(h, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); // back under what covered it
+            if (s.WasMinimized) Win.ShowWindow(h, SW_SHOWMINNOACTIVE); // still invisible while it animates
+        }
+        if (s.Layered) Win.SetLayeredWindowAttributes(h, s.Key, s.Alpha, s.LFlags);
+        Win.SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(s.ExStyle));
+        Win.SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+
+    public static object Release(IntPtr h, bool reminimize)
+    {
+        lock (Lock)
+        {
+            State s;
+            if (!Active.TryGetValue(h.ToInt64(), out s)) return false;
+            if (Win.IsWindow(h)) Restore(s, reminimize);
+            Active.Remove(h.ToInt64());
+            Persist();
+            return true;
+        }
+    }
+
+    public static object ReleaseAll()
+    {
+        lock (Lock)
+        {
+            int n = 0;
+            foreach (var s in new List<State>(Active.Values)) { if (Win.IsWindow(new IntPtr(s.Hwnd))) Restore(s, true); n++; }
+            Active.Clear();
+            Persist();
+            return n;
+        }
+    }
+
+    public static bool IsGhosted(IntPtr h) { lock (Lock) return Active.ContainsKey(h.ToInt64()); }
+}
+
 class Node
 {
     public IAccessible Acc;
@@ -87,9 +253,10 @@ static class Program
     const uint OBJID_CLIENT = 0xFFFFFFFC;
 
     [STAThread]
-    static int Main()
+    static int Main(string[] args)
     {
         Win.SetProcessDPIAware();
+        Ghosts.Init(args.Length > 0 ? args[0] : null);
         Console.InputEncoding = new UTF8Encoding(false);
         var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
         var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
@@ -112,6 +279,7 @@ static class Program
             }
             stdout.WriteLine(Json.Serialize(reply));
         }
+        Ghosts.ReleaseAll(); // stdin closed: the server went away, never leave a window invisible
         return 0;
     }
 
@@ -128,6 +296,9 @@ static class Program
             case "readValue": { var n = Resolve(H(r), r); return Safe(() => n.Acc.get_accValue(n.Child)); }
             case "screenshot": return Screenshot(H(r));
             case "coverage": return Coverage(H(r));
+            case "ensureRenderable": return Ghosts.EnsureRenderable(H(r), (Dictionary<string, object>)Coverage(H(r)));
+            case "release": return Ghosts.Release(new IntPtr(Convert.ToInt64(r["hwnd"])), true);
+            case "releaseAll": return Ghosts.ReleaseAll();
             case "restoreForeground": return RestoreForeground(new IntPtr(Convert.ToInt64(r["to"])));
             default: throw new Exception("unknown cmd " + cmd);
         }

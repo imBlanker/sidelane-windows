@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JsonLinesProcess } from 'sidelane/jsonl';
-import type { Coverage, Expect, FocusState, Guard, NativeHost, NativeNodeWithStates, WindowInfo } from 'sidelane/native-protocol';
+import type { Coverage, Expect, FocusState, Guard, NativeHost, NativeNodeWithStates, Renderable, WindowInfo } from 'sidelane/native-protocol';
 import { mapNodes, mapWindow, type MsaaNode, type MsaaWindow } from './map.js';
 
 export const HELPER_SOURCE = fileURLToPath(new URL('../native/win/SidelaneWin.cs', import.meta.url));
@@ -57,7 +57,8 @@ export class MsaaHost implements NativeHost {
 
   static async start(binDir: string): Promise<MsaaHost> {
     const exe = await ensureHelperExe(binDir);
-    return new MsaaHost(await JsonLinesProcess.start(exe, [], 'Windows helper'));
+    // The helper persists ghosted windows here, so a successor can restore them if it ever crashes.
+    return new MsaaHost(await JsonLinesProcess.start(exe, [join(binDir, '..', 'ghost-state.json')], 'Windows helper'));
   }
 
   private hwnd(windowId: string): number {
@@ -114,6 +115,15 @@ export class MsaaHost implements NativeHost {
 
   screenshot(windowId: string): Promise<{ png: string }> {
     return this.rpc.call('screenshot', { hwnd: this.hwnd(windowId) }, 20_000);
+  }
+
+  /** Ghost mode for minimized/covered windows (see SidelaneWin.cs, Ghosts). */
+  ensureRenderable(windowId: string): Promise<Renderable> {
+    return this.rpc.call('ensureRenderable', { hwnd: this.hwnd(windowId) });
+  }
+
+  async release(windowId: string): Promise<void> {
+    await this.rpc.call('release', { hwnd: this.hwnd(windowId) });
   }
 
   close(): void {
