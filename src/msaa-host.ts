@@ -23,7 +23,7 @@ import { mapNodes, mapWindow, type MsaaNode, type MsaaWindow } from './map.js';
 
 const SOURCE_DIR = fileURLToPath(new URL('../native/win/', import.meta.url));
 /** The helper's C# sources, compiled together (SidelaneWin.cs holds Main). */
-export const HELPER_SOURCES = ['SidelaneWin.cs', 'Win32.cs', 'Ghosts.cs', 'Ui.cs', 'Prompts.cs', 'Scroll.cs'].map((f) => join(SOURCE_DIR, f));
+export const HELPER_SOURCES = ['SidelaneWin.cs', 'Win32.cs', 'Ghosts.cs', 'Ui.cs', 'Prompts.cs', 'Scroll.cs', 'EventLog.cs'].map((f) => join(SOURCE_DIR, f));
 /** @deprecated kept for compatibility: the entry file of HELPER_SOURCES. */
 export const HELPER_SOURCE = HELPER_SOURCES[0];
 

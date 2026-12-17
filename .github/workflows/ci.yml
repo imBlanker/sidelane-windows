@@ -37,7 +37,7 @@ jobs:
         shell: pwsh
         run: |
           $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-          & "$fw\csc.exe" /nologo /codepage:65001 /out:SidelaneWin.exe /r:Accessibility.dll /r:System.Web.Extensions.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll native\win\SidelaneWin.cs native\win\Win32.cs native\win\Ghosts.cs native\win\Ui.cs native\win\Prompts.cs native\win\Scroll.cs
+          & "$fw\csc.exe" /nologo /codepage:65001 /out:SidelaneWin.exe /r:Accessibility.dll /r:System.Web.Extensions.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll native\win\SidelaneWin.cs native\win\Win32.cs native\win\Ghosts.cs native\win\Ui.cs native\win\Prompts.cs native\win\Scroll.cs native\win\EventLog.cs
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $out = @('{"id":1,"cmd":"windows"}', '{"id":2,"cmd":"activity","hwnds":[]}') | ./SidelaneWin.exe "$env:RUNNER_TEMP\ghost-state.json"
           $out

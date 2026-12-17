@@ -120,7 +120,7 @@ static class Ghosts
             {
                 var h = new IntPtr(s.Hwnd);
                 if (!Win.IsWindow(h)) { gone.Add(s.Hwnd); continue; }
-                if (fg == h) { Restore(s, false); gone.Add(s.Hwnd); TakenOver.Add(s.Hwnd); }
+                if (fg == h) { Restore(s, false); gone.Add(s.Hwnd); TakenOver.Add(s.Hwnd); EventLog.Write("ghost OFF (user took it back) hwnd=" + s.Hwnd); }
             }
             if (gone.Count > 0) { foreach (var g in gone) Active.Remove(g); Persist(); closed.AddRange(gone); }
         }
@@ -190,6 +190,7 @@ static class Ghosts
             // 3) above everything so nothing occludes it, without activation
             Win.SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             result = Result(true, minimized, covered, takenOver);
+            EventLog.Write("ghost ON hwnd=" + key + " '" + s.Title + "' wasMinimized=" + minimized + " covered=" + covered + "%");
             showPreview = true;
         }
         if (showPreview) Previews.Open(h, Win.Text(h));
@@ -227,6 +228,7 @@ static class Ghosts
             if (!Active.TryGetValue(h.ToInt64(), out s)) return false;
             if (Win.IsWindow(h)) Restore(s, reminimize);
             Active.Remove(h.ToInt64());
+            EventLog.Write("ghost OFF (released) hwnd=" + s.Hwnd);
             Persist();
         }
         Previews.Close(h.ToInt64());
@@ -236,6 +238,7 @@ static class Ghosts
     /// <summary>The user pressed "show" in the preview: give the window back, visible, and bring it up for them.</summary>
     public static void UserTakeover(long hwnd)
     {
+        EventLog.Write("ghost OFF (user pressed Show in the preview) hwnd=" + hwnd);
         var h = new IntPtr(hwnd);
         lock (Lock)
         {

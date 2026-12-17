@@ -69,6 +69,7 @@ static class Program
         if (args.Length > 0 && args[0] == "--spawn") return Spawn(args);
         Win.SetProcessDPIAware();
         Ghosts.Init(args.Length > 0 ? args[0] : null);
+        EventLog.Init(Path.GetDirectoryName(args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sidelane", "x")));
         Ui.Start();
         Out.Init();
         var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
@@ -91,9 +92,17 @@ static class Program
         return 0;
     }
 
+    static readonly HashSet<string> Logged = new HashSet<string> { "snapshot", "click", "setValue", "scroll", "screenshot", "ensureRenderable", "release", "releaseAll" };
+
     static object Handle(Dictionary<string, object> r, object id)
     {
         string cmd = (string)r["cmd"];
+        if (Logged.Contains(cmd))
+        {
+            string what = r.ContainsKey("hwnd") ? EventLog.Window(new IntPtr(Convert.ToInt64(r["hwnd"]))) : "";
+            if (cmd == "scroll" && r.ContainsKey("kind")) what += " kind=" + r["kind"];
+            EventLog.Write("agent " + cmd + " " + what);
+        }
         switch (cmd)
         {
             case "windows": return Windows(r.ContainsKey("query") ? (string)r["query"] : null);

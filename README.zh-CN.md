@@ -57,6 +57,8 @@ npm i -g sidelane sidelane-windows   # 装好后，Windows 上的核心会自动
 
 提示框和预览窗口永远不抢焦点，也不会出现在截图和录屏里；Agent 不能操作它们。辅助程序从不注入键盘鼠标输入，也从不碰剪贴板。
 
+辅助程序会写一份**事件日志** `~/.sidelane/helper-events.log`（超过 1 MB 自动轮换）。日志记录 Agent 对哪个窗口做了什么、隐身保活何时开启和关闭、你何时收回窗口，以及前台窗口的切换，方便把你遇到的问题和 Sidelane 当时在做的事对应起来。日志不记录按键，也不记录文字内容。前台切换只记录进程名和窗口类型；只有 Sidelane 正在操作的窗口才记录标题。
+
 ## A/B 实验：对比 DeepSeek Harness 电脑操控
 
 `powershell -File native/win/lab/ab/run-ab.ps1` 会在看不见的独立桌面上，用两边的工具操作同一个 Chromium 页面。需要已安装 dsh 0.3.0-rc.3 或更高版本。

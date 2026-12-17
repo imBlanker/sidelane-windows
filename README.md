@@ -54,6 +54,8 @@ It provides the `NativeHost` contract of `sidelane/native-protocol`:
 The prompt and the preview never take focus: `WS_EX_NOACTIVATE`, `MA_NOACTIVATE`, and buttons that are labels, which cannot be focused. They are excluded from screen capture (`WDA_EXCLUDEFROMCAPTURE`). Agents cannot bind or operate them.
 
 The helper never injects input (no `SendInput`, no posted keys or clicks) and never uses the clipboard.
+
+The helper writes an **event log**, `~/.sidelane/helper-events.log` (rotated at 1 MB). It records what the agent did to which window, ghost mode on and off, takeovers, and foreground switches, so a problem you notice can be matched with what Sidelane was doing at that moment. It never records keystrokes or text values. Foreground switches record the process and window class only; window titles are recorded only for windows Sidelane operates.
 - MSAA tree snapshot, mapped to neutral roles
 - tap and set text, each with a guard: was the foreground window changed? If so, it is restored and reported
 - PrintWindow screenshots (`PW_RENDERFULLCONTENT`) that never activate the window
