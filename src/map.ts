@@ -21,6 +21,8 @@ export interface MsaaWindow {
   className: string;
   pid: number;
   exe: string;
+  exePath?: string;
+  elevated?: boolean;
   minimized: boolean;
   rect: number[];
 }
@@ -94,5 +96,13 @@ export function mapNodes(nodes: MsaaNode[]): NativeNodeWithStates[] {
 }
 
 export function mapWindow(w: MsaaWindow): WindowInfo {
-  return { id: String(w.hwnd), title: w.title, app: w.exe, pid: w.pid, minimized: w.minimized };
+  return {
+    id: String(w.hwnd),
+    title: w.title,
+    app: w.exe,
+    pid: w.pid,
+    minimized: w.minimized,
+    ...(w.exePath ? { exePath: w.exePath } : {}),
+    ...(w.elevated ? { elevated: true } : {}),
+  };
 }
