@@ -102,6 +102,7 @@ static class Program
             case "click": return Guarded(H(r), () => { var n = Resolve(H(r), r); n.Acc.accDoDefaultAction(n.Child); });
             case "setValue": return Guarded(H(r), () => { var n = Resolve(H(r), r); n.Acc.set_accValue(n.Child, (string)r["value"]); });
             case "readValue": { var n = Resolve(H(r), r); return Safe(() => n.Acc.get_accValue(n.Child)); }
+            case "scroll": return Scroll(H(r), r);
             case "screenshot": return Screenshot(H(r));
             case "coverage": return Coverage(H(r));
             case "ensureRenderable": return Ghosts.EnsureRenderable(H(r), (Dictionary<string, object>)Coverage(H(r)));
@@ -306,9 +307,14 @@ static class Program
     /// </summary>
     static object Guarded(IntPtr target, Action act)
     {
+        return Guarded(target, () => { act(); return null; });
+    }
+
+    static Dictionary<string, object> Guarded(IntPtr target, Func<object> act)
+    {
         IntPtr fg0 = Win.GetForegroundWindow();
         uint input0 = Win.LastInput();
-        act();
+        object detail = act();
         Thread.Sleep(150);
         IntPtr fg1 = Win.GetForegroundWindow();
         bool userInput = Win.LastInput() != input0;
@@ -320,7 +326,64 @@ static class Program
             { "guard", new Dictionary<string, object> {
                 { "foregroundBefore", fg0.ToInt64() }, { "foregroundAfter", fg1.ToInt64() },
                 { "userInputDuring", userInput }, { "targetActivated", activated }, { "restored", restored } } },
+            { "detail", detail },
         };
+    }
+
+    // ---------------------------------------------------------------- scrolling (IAccessible2; see Scroll.cs)
+
+    /// <summary>kind: intoView {ref, align} | pick {ref} | by {direction, pages, ref? = scroll area}.</summary>
+    static object Scroll(IntPtr h, Dictionary<string, object> r)
+    {
+        string kind = r.ContainsKey("kind") ? (string)r["kind"] : "intoView";
+        return Guarded(h, () =>
+        {
+            if (kind == "intoView") return Scrolling.IntoView(Resolve(h, r), r.ContainsKey("align") ? (string)r["align"] : "nearest");
+            if (kind == "pick")
+            {
+                var item = Resolve(h, r);
+                var ancestors = new List<Node>();
+                string path = (string)r["ref"];
+                var parts = path.Length == 0 ? new string[0] : path.Split('.');
+                for (int i = 0; i < parts.Length; i++)
+                    ancestors.Add(ResolvePath(h, string.Join(".", parts, 0, i)));
+                return Scrolling.Pick(item, ancestors);
+            }
+            if (kind == "by")
+            {
+                string area = r.ContainsKey("ref") && r["ref"] != null ? (string)r["ref"] : null;
+                string prefix = area ?? PageAreaPath(h);
+                Node container = area != null ? Resolve(h, r) : ResolvePath(h, prefix); // Resolve checks the expected role/name
+                var boxes = new List<Scrolling.Box>();
+                var nodes = new List<object>();
+                bool truncated = false;
+                Walk(container, prefix, prefix.Length == 0 ? 0 : prefix.Split('.').Length, nodes, 4000, ref truncated);
+                foreach (Dictionary<string, object> n in nodes)
+                {
+                    var rc = (int[])n["rect"];
+                    boxes.Add(new Scrolling.Box { Ref = (string)n["ref"], X = rc[0], Y = rc[1], W = rc[2], H = rc[3], Name = (string)n["name"] });
+                }
+                double pages = r.ContainsKey("pages") ? Convert.ToDouble(r["pages"]) : 1.0;
+                return Scrolling.By(container, boxes, (string)r["direction"], pages, p => ResolvePath(h, p), prefix.Length == 0 ? 0 : prefix.Split('.').Length);
+            }
+            throw new Exception("unknown scroll kind " + kind);
+        });
+    }
+
+    static Node ResolvePath(IntPtr h, string path)
+    {
+        return Resolve(h, new Dictionary<string, object> { { "ref", path } });
+    }
+
+    /// <summary>The page's scroll area: the first document in the tree (web content), else the window's client.</summary>
+    static string PageAreaPath(IntPtr h)
+    {
+        var nodes = new List<object>();
+        bool truncated = false;
+        Walk(new Node { Acc = Root(h), Child = 0 }, "", 0, nodes, 400, ref truncated);
+        foreach (Dictionary<string, object> n in nodes)
+            if (Convert.ToInt32(n["role"]) == 15 /* ROLE_SYSTEM_DOCUMENT */) return (string)n["ref"];
+        return "";
     }
 
     static object RestoreForeground(IntPtr to)

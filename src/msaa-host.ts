@@ -15,13 +15,15 @@ import type {
   NativeHost,
   NativeNodeWithStates,
   Renderable,
+  ScrollDetail,
+  ScrollOp,
   WindowInfo,
 } from 'sidelane/native-protocol';
 import { mapNodes, mapWindow, type MsaaNode, type MsaaWindow } from './map.js';
 
 const SOURCE_DIR = fileURLToPath(new URL('../native/win/', import.meta.url));
 /** The helper's C# sources, compiled together (SidelaneWin.cs holds Main). */
-export const HELPER_SOURCES = ['SidelaneWin.cs', 'Win32.cs', 'Ghosts.cs', 'Ui.cs', 'Prompts.cs'].map((f) => join(SOURCE_DIR, f));
+export const HELPER_SOURCES = ['SidelaneWin.cs', 'Win32.cs', 'Ghosts.cs', 'Ui.cs', 'Prompts.cs', 'Scroll.cs'].map((f) => join(SOURCE_DIR, f));
 /** @deprecated kept for compatibility: the entry file of HELPER_SOURCES. */
 export const HELPER_SOURCE = HELPER_SOURCES[0];
 
@@ -168,6 +170,18 @@ export class MsaaHost implements NativeHost {
   async screenshot(windowId: string): Promise<{ png: string; mimeType?: string }> {
     const s = await this.rpc.call<{ png: string; mime?: string }>('screenshot', { hwnd: this.hwnd(windowId) }, 20_000);
     return { png: s.png, mimeType: s.mime ?? 'image/png' };
+  }
+
+  /** Background scrolling through IAccessible2 (see Scroll.cs): never a real wheel. */
+  async scroll(windowId: string, op: ScrollOp): Promise<{ guard: Guard; detail?: ScrollDetail }> {
+    const { expect, ...rest } = op;
+    const ref = 'ref' in rest ? rest.ref : undefined;
+    const r = await this.rpc.call<{ guard: RawGuard; detail?: ScrollDetail }>(
+      'scroll',
+      { hwnd: this.hwnd(windowId), ...rest, ...(ref !== undefined ? this.expectArgs(windowId, ref, expect) : {}) },
+      30_000,
+    );
+    return { guard: this.guard(r.guard), detail: r.detail ?? undefined };
   }
 
   /** Ghost mode for minimized/covered windows (see Ghosts.cs). */

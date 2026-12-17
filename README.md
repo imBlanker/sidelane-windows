@@ -57,6 +57,7 @@ The helper never injects input (no `SendInput`, no posted keys or clicks) and ne
 - MSAA tree snapshot, mapped to neutral roles
 - tap and set text, each with a guard: was the foreground window changed? If so, it is restored and reported
 - PrintWindow screenshots (`PW_RENDERFULLCONTENT`) that never activate the window
+- background **scrolling** through IAccessible2 (`Scroll.cs`): scroll an element into view, scroll a page or list by pages, and turn a scroll-wheel picker column so an item sits on its selection row. Measured in `native/win/lab/WheelLab.cs`: IA2 `scrollTo` / `scrollToPoint` and UIA `ScrollItemPattern` scroll without activating the window. UIA `ScrollPattern` activates it. Posted wheel messages are dropped by Chromium unless the window is really under the pointer.
 
 All rules live in the core: window leases between agent sessions, per-app consent, conflict pause, refs reset after outside input, the final submission reserved for the user, and window chrome never exposed.
 
@@ -66,6 +67,7 @@ All rules live in the core: window leases between agent sessions, per-app consen
 npm test                              # mapping tests
 npm run lab                           # focus lab (needs Chrome for Testing / Chromium; see run-lab.ps1)
 powershell -File native/win/lab/ab/run-ab.ps1   # A/B vs DeepSeek Harness computer use (needs dsh >= 0.3.0-rc.3)
+powershell -File native/win/lab/run-wheellab.ps1  # wheel / touchpad / accessibility scrolling channels
 ```
 
 The A/B lab runs both tools on one Chromium page on an invisible desktop. Sidelane: 3 of 3 actions worked, and the target was never activated. DeepSeek Harness cua 0.3.0-rc.3, level 4 (`invoke`, `click`, `setValue`, `typeText`): 6 of 6 worked, and the target was activated every time, while `foregroundChanged` came back `null`.

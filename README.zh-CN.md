@@ -53,6 +53,7 @@ npm i -g sidelane sidelane-windows   # 装好后，Windows 上的核心会自动
 - **授权提示**：在屏幕右下角询问「允许 Agent 操作这个应用吗？」
 - **输入归属**：监测底层的按键、鼠标按键和滚轮输入，分清是你还是别的程序输入的；DeepSeek Harness 的输入会被点名。
 - `--spawn`：在调用方的作业对象和进程树之外启动共享桌面服务。
+- **后台滚动**（`Scroll.cs`，通过 IAccessible2）：把元素滚入视野、按页滚动页面或列表、把滚轮选择器的某一项转到选中行。实测（`native/win/lab/WheelLab.cs`）：IA2 的 `scrollTo` / `scrollToPoint` 和 UIA 的 `ScrollItemPattern` 不会激活窗口；UIA 的 `ScrollPattern` 会激活窗口；投递的滚轮消息只有在窗口确实位于指针下方时，Chromium 才会接收。
 
 提示框和预览窗口永远不抢焦点，也不会出现在截图和录屏里；Agent 不能操作它们。辅助程序从不注入键盘鼠标输入，也从不碰剪贴板。
 
