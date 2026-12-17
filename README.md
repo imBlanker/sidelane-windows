@@ -61,7 +61,7 @@ The helper writes an **event log**, `~/.sidelane/helper-events.log` (rotated at 
 - PrintWindow screenshots (`PW_RENDERFULLCONTENT`) that never activate the window
 - background **scrolling** through IAccessible2 (`Scroll.cs`): scroll an element into view, scroll a page or list by pages, and turn a scroll-wheel picker column so an item sits on its selection row. Measured in `native/win/lab/WheelLab.cs`: IA2 `scrollTo` / `scrollToPoint` and UIA `ScrollItemPattern` scroll without activating the window. UIA `ScrollPattern` activates it. Posted wheel messages are dropped by Chromium unless the window is really under the pointer.
 
-All rules live in the core: window leases between agent sessions, per-app consent, conflict pause, refs reset after outside input, the final submission reserved for the user, and window chrome never exposed.
+All rules live in the core: window leases between agent sessions, per-app consent, conflict pause, refs reset after outside input, the final submission only on the user's explicit instruction, and window chrome never exposed.
 
 ## Development
 
