@@ -67,6 +67,10 @@ npm i -g sidelane sidelane-windows   # 装好后，Windows 上的核心会自动
 - **Sidelane**：3 个操作全部生效，目标窗口一次都没有被激活。
 - **DeepSeek Harness**（第 4 级，即 `invoke`、`click`、`setValue`、`typeText`）：6 个操作全部生效，但每次都激活了目标窗口，而它返回的 `foregroundChanged` 是 `null`。
 
+## 社区
+
+[LINUX DO](https://linux.do/) · 真诚、友善、团结、专业，共建你我引以为荣之社区。
+
 ## 许可证
 
 MIT

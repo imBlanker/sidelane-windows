@@ -74,6 +74,10 @@ powershell -File native/win/lab/run-wheellab.ps1  # wheel / touchpad / accessibi
 
 The A/B lab runs both tools on one Chromium page on an invisible desktop. Sidelane: 3 of 3 actions worked, and the target was never activated. DeepSeek Harness cua 0.3.0-rc.3, level 4 (`invoke`, `click`, `setValue`, `typeText`): 6 of 6 worked, and the target was activated every time, while `foregroundChanged` came back `null`.
 
+## Community
+
+[LINUX DO](https://linux.do/) · A community built on sincerity, kindness, solidarity, and professionalism.
+
 ## License
 
 MIT
