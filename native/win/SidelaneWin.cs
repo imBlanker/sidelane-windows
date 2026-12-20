@@ -68,9 +68,13 @@ static class Program
     {
         if (args.Length > 0 && args[0] == "--spawn") return Spawn(args);
         Win.SetProcessDPIAware();
-        Ghosts.Init(args.Length > 0 ? args[0] : null);
-        EventLog.Init(Path.GetDirectoryName(args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sidelane", "x")));
-        Ui.Start();
+        bool promptOnly = args.Length == 1 && args[0] == "--prompt-only";
+        if (!promptOnly)
+        {
+            Ghosts.Init(args.Length > 0 ? args[0] : null);
+            EventLog.Init(Path.GetDirectoryName(args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sidelane", "x")));
+        }
+        Ui.Start(!promptOnly);
         Out.Init();
         var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
         Out.Write(new Dictionary<string, object> { { "ready", true }, { "pid", (int)Me }, { "activity", Activity.Available } });
@@ -83,12 +87,20 @@ static class Program
             {
                 var req = Json.Deserialize<Dictionary<string, object>>(line);
                 id = req.ContainsKey("id") ? req["id"] : null;
+                if (promptOnly)
+                {
+                    if (Str(req, "cmd") != "askRemoteConsent" || Str(req, "destination").Length == 0)
+                        throw new Exception("Expected a remote consent prompt");
+                    ConsentPrompt.Ask(id, Str(req, "app"), Str(req, "exePath"), Str(req, "title"), Str(req, "reason"),
+                        Convert.ToInt32(req["timeoutMs"]), Str(req, "destination"));
+                    continue;
+                }
                 var result = Handle(req, id);
                 if (result != Out.NoReply) Out.Reply(id, result);
             }
             catch (Exception e) { Out.Fail(id, e.Message); }
         }
-        Ghosts.ReleaseAll(); // stdin closed: the server went away, never leave a window invisible
+        if (!promptOnly) Ghosts.ReleaseAll(); // stdin closed: the server went away, never leave a window invisible
         return 0;
     }
 

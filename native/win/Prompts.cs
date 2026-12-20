@@ -114,14 +114,15 @@ class ConsentPrompt : QuietForm
     int left;
     bool remember, answered;
 
-    public static void Ask(object id, string app, string exePath, string title, string reason, int timeoutMs)
+    public static void Ask(object id, string app, string exePath, string title, string reason, int timeoutMs, string destination = null)
     {
-        Ui.Post(() => new ConsentPrompt(id, app, exePath, title, reason, timeoutMs).ShowQuietly());
+        Ui.Post(() => new ConsentPrompt(id, app, exePath, title, reason, timeoutMs, destination).ShowQuietly());
     }
 
-    ConsentPrompt(object id, string app, string exePath, string title, string reason, int timeoutMs)
+    ConsentPrompt(object id, string app, string exePath, string title, string reason, int timeoutMs, string destination)
     {
         this.id = id;
+        bool remote = !string.IsNullOrEmpty(destination);
         left = Math.Max(5, timeoutMs / 1000);
         int w = P(400), pad = P(16), inner = w - 2 * pad;
         var bold = new Font(Font, FontStyle.Bold);
@@ -129,27 +130,42 @@ class ConsentPrompt : QuietForm
         int y = pad;
         Func<Control, Control> add = c => { c.Location = new Point(pad, y); Controls.Add(c); y += c.PreferredSize.Height + P(6); return c; };
         add(Lbl(Zh ? "Sidelane：允许 Agent 操作这个应用吗？" : "Sidelane: allow the agent to operate this app?", bold, Color.FromArgb(15, 23, 42), inner));
+        if (remote) add(Lbl((Zh ? "远程主机 (SSH)：" : "Remote host (SSH): ") + destination, bold, Accent, inner));
         string body = (Zh ? "应用：" : "App: ") + app + "\n" + (Zh ? "窗口：" : "Window: ") + title;
-        if (!string.IsNullOrEmpty(reason)) body += "\n" + (Zh ? "用途：" : "Purpose: ") + reason;
+        if (!string.IsNullOrEmpty(reason)) body += "\n" + (Zh ? "Agent 声明的用途：" : "Agent's stated purpose: ") + reason;
         add(Lbl(body, Font, Color.FromArgb(30, 41, 59), inner));
         add(Lbl(exePath, small, Muted, inner));
-        add(Lbl(Zh
-            ? "允许后，Agent 会在后台读取并操作这个应用的窗口，不抢你的焦点。表单最终提交、付款、密码仍须你本人完成。撤销：sidelane consent revoke"
-            : "The agent will read and operate this app's windows in the background without taking your focus. Final form submission, payments and passwords stay with you. Revoke: sidelane consent revoke",
-            small, Muted, inner));
-        var check = new FlatButton("", false, inner, P(26)) { TextAlign = ContentAlignment.MiddleLeft, BackColor = Color.White };
-        Action paintCheck = () => check.Text = (remember ? "☑ " : "☐ ") + (Zh ? "记住我的选择（以后不再询问）" : "Remember my choice for this app");
-        paintCheck();
-        check.Click += (s, e) => { remember = !remember; paintCheck(); };
-        add(check);
+        string scope = Zh ? "允许后，Agent 会在后台读取并操作这个应用的窗口。表单最终提交、付款、密码仍须你本人完成。"
+            : "The agent can read and operate this app's windows in the background. Final form submission, payments and passwords stay with you.";
+        if (!remote) scope += Zh ? "撤销：sidelane consent revoke" : " Revoke: sidelane consent revoke";
+        add(Lbl(scope, small, Muted, inner));
+        if (remote)
+        {
+            add(Lbl(Zh ? "仅本次 Agent 会话，适用于此程序的所有窗口，不限于上述用途。不保存授权。"
+                : "This agent session only. Covers all windows of this executable, not just the stated purpose. Not saved.", bold, Accent, inner));
+        }
+        else
+        {
+            var check = new FlatButton("", false, inner, P(26)) { TextAlign = ContentAlignment.MiddleLeft, BackColor = Color.White };
+            Action paintCheck = () => check.Text = (remember ? "☑ " : "☐ ") + (Zh ? "记住我的选择（以后不再询问）" : "Remember my choice for this app");
+            paintCheck();
+            check.Click += (s, e) => { remember = !remember; paintCheck(); };
+            add(check);
+        }
         y += P(4);
         int bw = P(96), bh = P(30);
-        var allow = new FlatButton(Zh ? "允许" : "Allow", true, bw, bh) { Location = new Point(w - pad - bw, y) };
+        var allow = new FlatButton(remote ? (Zh ? "本次允许" : "Allow once") : (Zh ? "允许" : "Allow"), true, bw, bh) { Location = new Point(w - pad - bw, y) };
         deny = new FlatButton("", false, bw, bh) { Location = new Point(w - pad - 2 * bw - P(8), y) };
         allow.Click += (s, e) => Answer(remember ? "allow-always" : "allow-once");
         deny.Click += (s, e) => Answer(remember ? "deny-always" : "deny-once");
         Controls.Add(allow); Controls.Add(deny);
         ClientSize = new Size(w, y + bh + pad);
+        if (remote && (Height + P(24) > Screen.PrimaryScreen.WorkingArea.Height || Width + P(24) > Screen.PrimaryScreen.WorkingArea.Width))
+        {
+            Out.Reply(id, new Dictionary<string, object> { { "decision", "deny-once" } });
+            Dispose();
+            throw new InvalidOperationException("Consent prompt does not fit the screen");
+        }
         PaintDeny();
         timer = new Timer { Interval = 1000 };
         timer.Tick += (s, e) => { if (--left <= 0) Answer("timeout"); else PaintDeny(); };

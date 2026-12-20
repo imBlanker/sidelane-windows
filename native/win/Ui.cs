@@ -13,14 +13,14 @@ static class Ui
 {
     static SynchronizationContext ctx;
 
-    public static void Start()
+    public static void Start(bool monitor = true)
     {
         var ready = new ManualResetEvent(false);
         var t = new Thread(() =>
         {
             ctx = new WindowsFormsSynchronizationContext();
             SynchronizationContext.SetSynchronizationContext(ctx);
-            try { Activity.Start(); } catch { /* reads and actions keep working without activity data */ }
+            if (monitor) try { Activity.Start(); } catch { /* reads and actions keep working without activity data */ }
             ready.Set();
             Application.Run();
         });
