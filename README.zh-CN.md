@@ -15,7 +15,7 @@ Sidelane 的核心部分与平台无关，并且全部开源：MCP 服务、浏�
 `native/win/lab/FocusLab.cs` 会在一个**隐藏桌面**上打开 Chromium 窗口，把每一种后台操作方式各测两轮，看会不会激活这个窗口。实验过程中你的桌面完全不受影响，程序会自动核实这一点。
 
 | 方式 | 能否完成操作 | 会不会激活窗口 |
-|---|---|---|
+| --- | --- | --- |
 | MSAA 默认动作（按钮、带 onclick 的 div） | 能 | **不会**，采用 |
 | MSAA 直接写值（会触发 input / change 事件） | 能 | **不会**，采用 |
 | UIA 的 Invoke / SetValue / Scroll / SetFocus | 能 | 会 |
@@ -64,6 +64,7 @@ npm i -g sidelane sidelane-windows   # 装好后，Windows 上的核心会自动
 `powershell -File native/win/lab/ab/run-ab.ps1` 会在看不见的独立桌面上，用两边的工具操作同一个 Chromium 页面。需要已安装 dsh 0.3.0-rc.3 或更高版本。
 
 实测结果：
+
 - **Sidelane**：3 个操作全部生效，目标窗口一次都没有被激活。
 - **DeepSeek Harness**（第 4 级，即 `invoke`、`click`、`setValue`、`typeText`）：6 个操作全部生效，但每次都激活了目标窗口，而它返回的 `foregroundChanged` 是 `null`。
 

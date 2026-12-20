@@ -11,7 +11,7 @@ Sidelane's core (MCP server, browser layer, policies, Linux host) is platform-ne
 `native/win/lab/FocusLab.cs` runs a Chromium window on an **invisible desktop** and tries every background-input channel twice, checking whether the window gets activated. Your desktop is never touched; the lab verifies that.
 
 | Channel | Works | Activates the window |
-|---|---|---|
+| --- | --- | --- |
 | MSAA `accDoDefaultAction` (button, `onclick` div, "click ancestor") | yes | **no** → used |
 | MSAA `put_accValue` (fires `input`/`change`) | yes | **no** → used |
 | UIA InvokePattern / ValuePattern.SetValue / ScrollPattern / SetFocus | yes | yes |
@@ -56,6 +56,7 @@ The prompt and the preview never take focus: `WS_EX_NOACTIVATE`, `MA_NOACTIVATE`
 The helper never injects input (no `SendInput`, no posted keys or clicks) and never uses the clipboard.
 
 The helper writes an **event log**, `~/.sidelane/helper-events.log` (rotated at 1 MB). It records what the agent did to which window, ghost mode on and off, takeovers, and foreground switches, so a problem you notice can be matched with what Sidelane was doing at that moment. It never records keystrokes or text values. Foreground switches record the process and window class only; window titles are recorded only for windows Sidelane operates.
+
 - MSAA tree snapshot, mapped to neutral roles
 - tap and set text, each with a guard: was the foreground window changed? If so, it is restored and reported
 - PrintWindow screenshots (`PW_RENDERFULLCONTENT`) that never activate the window
