@@ -45,10 +45,11 @@ jobs:
             '/nologo', '/codepage:65001', '/out:SidelaneWin.exe'
             '/r:Accessibility.dll', '/r:System.Web.Extensions.dll'
             '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll'
-            'native/win/SidelaneWin.cs', 'native/win/Win32.cs'
-            'native/win/Ghosts.cs', 'native/win/Ui.cs'
-            'native/win/Prompts.cs', 'native/win/Scroll.cs'
-            'native/win/EventLog.cs'
+            # Framework csc treats forward slashes as option delimiters.
+            'native\win\SidelaneWin.cs', 'native\win\Win32.cs'
+            'native\win\Ghosts.cs', 'native\win\Ui.cs'
+            'native\win\Prompts.cs', 'native\win\Scroll.cs'
+            'native\win\EventLog.cs'
           )
           & "$fw\csc.exe" @compilerArgs
           if ($LASTEXITCODE -ne 0) { exit 1 }
